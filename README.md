@@ -16,16 +16,25 @@ Tugas kelompok mata kuliah Informatika Sosial. Aplikasi web yang mengklasifikasi
 - Model dasar: `indobenchmark/indobert-base-p1`, di-fine-tune di Google Colab (GPU T4).
 
 ## Fitur
-- **Prediksi teks tunggal**: hasil Positif/Negatif dengan confidence (%) per kelas dan progress bar.
-- **Prediksi batch**: unggah file CSV atau Excel (.xlsx), lihat tabel preview, lalu unduh hasil sebagai CSV atau Excel.
-- **Dashboard otomatis**: pie chart, bar chart, dan WordCloud terpisah untuk ulasan positif dan negatif.
+- **Prediksi teks tunggal**: hasil Positif/Negatif dengan keyakinan (confidence) per kelas, progress bar, dan tombol contoh cepat (Contoh Positif, Contoh Negatif, Contoh Ambigu).
+- **Prediksi batch**: unggah file CSV atau Excel (.xlsx), lihat pratinjau (maksimal 50 baris) dengan filter sentimen dan pencarian kata, lalu unduh hasil sebagai CSV atau Excel. Tersedia tombol **Unduh Contoh CSV**.
+- **Dashboard otomatis**: statistik ringkas, pie chart, bar chart, dan WordCloud terpisah untuk ulasan positif dan negatif.
 - **Penanganan error**: pesan jelas bila file kosong, format salah, atau kolom teks tidak ditemukan.
 
 ## Tampilan aplikasi
 
 ### Prediksi teks tunggal dengan confidence
+Contoh Positif: Positif 99,2%.
+
 ![Prediksi positif](aset/04_prediksi_positif.png)
+
+Contoh Negatif: Negatif 98,5%.
+
 ![Prediksi negatif](aset/05_prediksi_negatif.png)
+
+Contoh Ambigu: ulasan yang memuji tampilan tetapi mengeluh bunga tetap diprediksi Positif 91,6%, karena model hanya punya dua kelas.
+
+![Prediksi ambigu](aset/06_prediksi_ambigu.png)
 
 <!-- Setelah aset/08_dashboard.png dibuat, hapus tanda komentar pada baris berikut:
 ### Dashboard hasil prediksi batch
@@ -33,8 +42,16 @@ Tugas kelompok mata kuliah Informatika Sosial. Aplikasi web yang mengklasifikasi
 -->
 
 ### Penanganan error
-![File kosong](aset/06_error_file_kosong.png)
+Contoh: file tanpa kolom teks.
+
 ![Kolom teks tidak ditemukan](aset/07_error_tanpa_kolom.png)
+
+| File yang diunggah | Pesan yang muncul |
+|---|---|
+| File hanya berisi header (`uji_error/uji_file_kosong.csv`) | File kosong, tidak ada data untuk dianalisis. |
+| Tidak ada kolom teks (`uji_error/uji_tanpa_kolom_ulasan.csv`) | Kolom teks tidak ditemukan. Beri nama kolom ulasan: comment, ulasan, text, atau review. |
+| Bukan CSV/Excel (`uji_error/uji_format_salah.txt`) | Format file tidak didukung. Gunakan .csv atau .xlsx. |
+| Tidak memilih file | Pilih file CSV atau Excel (.xlsx) terlebih dahulu. |
 
 ## Hasil
 Data uji berisi 5.926 ulasan (hasil undersampling, relatif seimbang).
@@ -73,7 +90,10 @@ Loss validasi naik pada epoch 3, tanda awal overfitting, sehingga model dari epo
 ## Keterbatasan
 - Hanya dua kelas (tanpa netral), sehingga ulasan ambigu tetap dipaksa menjadi positif atau negatif.
 - Label berasal dari jumlah bintang, yang bisa tidak sesuai dengan isi teks.
-- Model bisa terlalu yakin pada kalimat ambigu atau di luar domain ulasan aplikasi pinjaman.
+- Data uji sengaja diseimbangkan (undersampling sebelum pembagian), jadi akurasi 93,18% berlaku untuk data sekitar 50:50, bukan distribusi asli (sekitar 82% negatif dan 18% positif).
+- Model bisa terlalu yakin pada kalimat di luar domain ulasan aplikasi pinjaman. Confidence tinggi bukan jaminan jawaban benar.
+- Selisih akurasi 1,57 poin dari baseline belum diuji signifikansi statistik, dan belum ada validasi silang.
+- Aplikasi berjalan di CPU dengan batas 1.000 baris dan 5 MB per unggahan.
 
 ## Cara menjalankan
 
@@ -110,8 +130,8 @@ python app.py
 Tunggu sampai muncul `Running on http://127.0.0.1:5000`, lalu buka alamat itu di browser. Pemuatan pertama bisa memakan waktu beberapa menit. **Jangan tekan Ctrl+C** selama menunggu. Untuk berhenti, tekan Ctrl+C di terminal.
 
 ### Mencoba
-1. **Prediksi tunggal**: ketik ulasan lalu klik tombol prediksi.
-2. **Batch**: unggah `contoh/contoh_ulasan.csv` (kolom `ulasan`), lalu lihat dashboard dan unduh hasilnya.
+1. **Prediksi tunggal**: klik salah satu tombol contoh cepat atau ketik ulasan sendiri, lalu klik **Analisis Sentimen**.
+2. **Batch**: klik **Unduh Contoh CSV** (atau pakai `contoh/contoh_ulasan.csv`, kolom `ulasan`), unggah, lalu lihat dashboard, filter pratinjau, dan unduh hasilnya.
 3. **Uji error**: unggah file di folder `uji_error/` untuk melihat pesan kesalahan.
 
 Format file batch: CSV atau .xlsx dengan kolom teks bernama `comment`, `ulasan`, `text`, `review`, `teks`, atau `content`. Jika hanya ada satu kolom non-angka, kolom itu dipakai otomatis.

@@ -1,0 +1,16 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.ipynb_checkpoints/
+aset/
+notebooks/
+uji_error/
+model/
+data/
+*.zip
+*.log
+README.md

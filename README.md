@@ -1,3 +1,13 @@
+---
+title: Sentimen EasyCash
+emoji: 💬
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Analisis Sentimen Ulasan EasyCash dengan IndoBERT
 
 Tugas kelompok mata kuliah Informatika Sosial. Aplikasi web yang mengklasifikasikan ulasan Google Play Store aplikasi EasyCash menjadi **Positif** atau **Negatif**, lengkap dengan tingkat keyakinan (confidence).

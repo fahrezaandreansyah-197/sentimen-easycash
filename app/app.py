@@ -1,6 +1,7 @@
 import base64
 import io
 import os
+import random
 import re
 import tempfile
 import threading
@@ -16,6 +17,8 @@ from wordcloud import WordCloud
 # ---------------------------------------------------------------- konfigurasi
 BASE = os.path.dirname(os.path.abspath(__file__))
 LOCAL_MODEL = os.path.join(BASE, "..", "model", "indobert_easycash")
+SAMPLE_CSV = os.path.join(BASE, "..", "contoh", "contoh_ulasan.csv")
+PREVIEW_LIMIT = 50
 
 # Sumber model: variabel lingkungan MODEL_ID (id repo Hugging Face) bila ada,
 # jika tidak, folder lokal model/indobert_easycash.
@@ -107,6 +110,8 @@ def read_upload(f):
         except UnicodeDecodeError:
             continue
     # tebak pemisah dari baris header: ; , atau tab (default koma)
+    if not text.strip():
+        return pd.DataFrame()
     header = text.lstrip().split("\n", 1)[0]
     sep = max([",", ";", "\t"], key=header.count) if any(s in header for s in ",;\t") else ","
     return pd.read_csv(io.StringIO(text), sep=sep)
@@ -121,12 +126,39 @@ def find_text_col(df):
     return cands[0] if len(cands) == 1 else None
 
 
-def wordcloud_b64(texts):
+def _wc_color(sentiment):
+    """Fungsi pewarnaan WordCloud berkontras tinggi sesuai kelas sentimen."""
+    palette = (
+        ["#14532d", "#166534", "#15803d", "#16a34a", "#0f766e", "#047857"]
+        if sentiment == "Positif"
+        else ["#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#be123c", "#9f1239"]
+    )
+    rng = random.Random(42)
+
+    def _color(*args, **kwargs):
+        return rng.choice(palette)
+
+    return _color
+
+
+def wordcloud_b64(texts, sentiment="Positif"):
     text = " ".join(texts).lower()
     if not text.strip():
         return None
-    wc = WordCloud(width=800, height=400, background_color="white",
-                   stopwords=STOPWORDS, collocations=False, max_words=80).generate(text)
+    try:
+        wc = WordCloud(
+            width=800,
+            height=400,
+            background_color="white",
+            stopwords=STOPWORDS,
+            collocations=False,
+            max_words=80,
+            prefer_horizontal=0.85,
+            random_state=42,
+            color_func=_wc_color(sentiment),
+        ).generate(text)
+    except ValueError:
+        return None
     buf = io.BytesIO()
     wc.to_image().save(buf, format="PNG")
     return base64.b64encode(buf.getvalue()).decode()
@@ -135,7 +167,20 @@ def wordcloud_b64(texts):
 # ---------------------------------------------------------------- route
 @app.get("/")
 def index():
-    return render_template("index.html", max_mb=MAX_MB, max_rows=MAX_ROWS)
+    return render_template(
+        "index.html",
+        max_mb=MAX_MB,
+        max_rows=MAX_ROWS,
+        has_sample=os.path.isfile(SAMPLE_CSV),
+    )
+
+
+@app.get("/sample")
+def download_sample():
+    if not os.path.isfile(SAMPLE_CSV):
+        return err("File contoh tidak ditemukan.", 404)
+    return send_file(SAMPLE_CSV, as_attachment=True,
+                     download_name="contoh_ulasan.csv", mimetype="text/csv")
 
 
 @app.post("/predict")
@@ -145,8 +190,9 @@ def predict_one():
     if not text:
         return err("Teks ulasan tidak boleh kosong.")
     r = predict([text])[0]
-    return jsonify(label=r["label"],
-                   neg=round(r["neg"] * 100, 1), pos=round(r["pos"] * 100, 1))
+    pos = round(r["pos"] * 100, 1)
+    neg = round(100.0 - pos, 1)
+    return jsonify(label=r["label"], neg=neg, pos=pos)
 
 
 @app.post("/batch")
@@ -159,6 +205,8 @@ def batch():
 
     try:
         df = read_upload(f)
+    except pd.errors.EmptyDataError:
+        return err("File kosong, tidak ada data untuk dianalisis.")
     except Exception:
         return err("File tidak dapat dibaca. Pastikan isinya CSV/Excel yang valid.")
     if df.empty:
@@ -180,8 +228,12 @@ def batch():
     df = df.head(MAX_ROWS).reset_index(drop=True)
 
     res = predict(df[col].astype(str).tolist())
+    pos_pcts = [round(r["pos"] * 100, 1) for r in res]
+    neg_pcts = [round(100.0 - p, 1) for p in pos_pcts]
     df["sentimen"] = [r["label"] for r in res]
-    df["keyakinan_%"] = [round(max(r["neg"], r["pos"]) * 100, 1) for r in res]
+    df["keyakinan_%"] = [max(p, n) for p, n in zip(pos_pcts, neg_pcts)]
+    df["prob_positif_%"] = pos_pcts
+    df["prob_negatif_%"] = neg_pcts
     # CSV gaya Excel Indonesia: pemisah titik koma, desimal koma
     cleanup_results()
     rid = uuid.uuid4().hex
@@ -192,10 +244,12 @@ def batch():
 
     return jsonify(
         rid=rid, total=len(df), positif=len(pos), negatif=len(neg),
-        skipped=skipped, truncated=truncated, max_rows=MAX_ROWS, column=str(col),
-        preview=df[[col, "sentimen", "keyakinan_%"]].head(20)
+        avg_confidence=round(float(df["keyakinan_%"].mean()), 1),
+        skipped=skipped, truncated=truncated, max_rows=MAX_ROWS,
+        preview_limit=PREVIEW_LIMIT, column=str(col),
+        preview=df[[col, "sentimen", "keyakinan_%"]].head(PREVIEW_LIMIT)
                   .rename(columns={col: "ulasan"}).to_dict("records"),
-        wc_pos=wordcloud_b64(pos), wc_neg=wordcloud_b64(neg))
+        wc_pos=wordcloud_b64(pos, "Positif"), wc_neg=wordcloud_b64(neg, "Negatif"))
 
 
 def _hasil_atau_error():

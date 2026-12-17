@@ -1,0 +1,6 @@
+flask
+pandas
+openpyxl
+wordcloud
+transformers
+torch

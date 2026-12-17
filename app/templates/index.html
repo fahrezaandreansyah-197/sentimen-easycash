@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analisis Sentimen EasyCash</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  :root { --pos:#15803d; --neg:#b91c1c; --ink:#1f2937; --mute:#6b7280; --line:#e5e7eb; --bg:#f3f4f6; --acc:#2563eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; }
+  header { background:#111827; color:#fff; padding:20px 16px; text-align:center; }
+  header h1 { margin:0; font-size:1.4rem; }
+  header p { margin:4px 0 0; color:#9ca3af; font-size:.9rem; }
+  main { max-width:960px; margin:0 auto; padding:16px; display:grid; gap:16px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; }
+  h2 { margin:0 0 12px; font-size:1.1rem; }
+  textarea { width:100%; min-height:110px; padding:10px; border:1px solid #d1d5db; border-radius:8px; font:inherit; resize:vertical; }
+  button, .btn { background:var(--acc); color:#fff; border:0; padding:10px 18px; border-radius:8px; font:inherit; cursor:pointer; text-decoration:none; display:inline-block; }
+  button:disabled { opacity:.6; cursor:wait; }
+  button:focus-visible, .btn:focus-visible, textarea:focus-visible, input:focus-visible { outline:3px solid #93c5fd; outline-offset:2px; }
+  .btn.alt { background:#047857; }
+  .error { color:var(--neg); margin-top:10px; min-height:1.2em; font-weight:500; }
+  .note { color:var(--mute); font-size:.85rem; margin-top:8px; }
+  .verdict { display:inline-block; padding:4px 14px; border-radius:999px; font-weight:700; color:#fff; margin:12px 0; }
+  .verdict.Positif { background:var(--pos); } .verdict.Negatif { background:var(--neg); }
+  .bar-row { display:grid; grid-template-columns:70px 1fr 56px; align-items:center; gap:10px; margin:6px 0; }
+  .track { background:#e5e7eb; border-radius:999px; height:16px; overflow:hidden; }
+  .fill { height:100%; border-radius:999px; transition:width .5s; }
+  .fill.pos { background:var(--pos); } .fill.neg { background:var(--neg); }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:16px 0; }
+  .stat { border:1px solid var(--line); border-radius:8px; padding:12px; text-align:center; }
+  .stat b { display:block; font-size:1.6rem; }
+  .charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+  .charts > div { position:relative; height:280px; }
+  .clouds { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin-top:8px; }
+  .clouds img { width:100%; border:1px solid var(--line); border-radius:8px; }
+  .clouds h3 { margin:0 0 6px; font-size:.95rem; }
+  .tablewrap { overflow-x:auto; margin-top:8px; }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; }
+  th, td { border-bottom:1px solid var(--line); padding:8px; text-align:left; vertical-align:top; }
+  th { background:#f9fafb; }
+  td.Positif { color:var(--pos); font-weight:600; } td.Negatif { color:var(--neg); font-weight:600; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Analisis Sentimen Ulasan EasyCash</h1>
+  <p>Model IndoBERT (fine-tuned) &middot; Positif / Negatif dengan tingkat keyakinan</p>
+</header>
+
+<main>
+  <!-- FITUR 1: prediksi tunggal + confidence -->
+  <section aria-labelledby="h-single">
+    <h2 id="h-single">1. Prediksi Teks Tunggal</h2>
+    <label for="inputText" class="note">Tulis ulasan yang ingin dianalisis:</label>
+    <textarea id="inputText" placeholder="Contoh: aplikasinya cepat dan prosesnya mudah, limit langsung naik"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="btnPredict">Analisis Sentimen</button>
+    </div>
+    <div class="error" id="predError" role="alert"></div>
+    <div id="predResult" hidden>
+      <span class="verdict" id="verdict"></span>
+      <div class="bar-row"><span>Positif</span><div class="track"><div class="fill pos" id="barPos"></div></div><b id="txtPos"></b></div>
+      <div class="bar-row"><span>Negatif</span><div class="track"><div class="fill neg" id="barNeg"></div></div><b id="txtNeg"></b></div>
+    </div>
+  </section>
+
+  <!-- FITUR 2: batch -->
+  <section aria-labelledby="h-batch">
+    <h2 id="h-batch">2. Batch Prediction (Upload CSV / Excel)</h2>
+    <div class="row">
+      <input type="file" id="fileInput" accept=".csv,.xlsx" aria-label="Pilih file CSV atau Excel">
+      <button id="btnBatch">Proses File</button>
+    </div>
+    <p class="note">Kolom ulasan harus bernama <code>comment</code>, <code>ulasan</code>, <code>text</code>, atau <code>review</code>. Maksimal {{ max_mb }} MB, {{ max_rows }} baris pertama diproses.</p>
+    <p class="note">Data yang diunggah hanya diproses sementara dan hasilnya dihapus otomatis setelah 1 jam. Jangan mengunggah data pribadi atau rahasia.</p>
+    <div class="error" id="batchError" role="alert"></div>
+    <div class="note" id="batchInfo"></div>
+  </section>
+
+  <!-- FITUR 3: dashboard -->
+  <section id="dashboard" hidden aria-labelledby="h-dash">
+    <h2 id="h-dash">3. Dashboard Hasil</h2>
+    <div class="stats">
+      <div class="stat"><b id="sTotal">0</b>Total ulasan</div>
+      <div class="stat"><b id="sPos" style="color:var(--pos)">0</b>Positif</div>
+      <div class="stat"><b id="sNeg" style="color:var(--neg)">0</b>Negatif</div>
+    </div>
+    <div class="charts">
+      <div><canvas id="pieChart" aria-label="Pie chart proporsi sentimen" role="img"></canvas></div>
+      <div><canvas id="barChart" aria-label="Bar chart jumlah sentimen" role="img"></canvas></div>
+    </div>
+    <h2 style="margin-top:20px">WordCloud</h2>
+    <div class="clouds">
+      <div><h3>Ulasan Positif</h3><img id="wcPos" alt="WordCloud ulasan positif" hidden><p id="wcPosEmpty" class="note" hidden>Tidak ada ulasan positif.</p></div>
+      <div><h3>Ulasan Negatif</h3><img id="wcNeg" alt="WordCloud ulasan negatif" hidden><p id="wcNegEmpty" class="note" hidden>Tidak ada ulasan negatif.</p></div>
+    </div>
+    <h2 style="margin-top:20px">Pratinjau Hasil (20 baris pertama)</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Ulasan</th><th>Sentimen</th><th>Keyakinan</th></tr></thead>
+        <tbody id="previewBody"></tbody>
+      </table>
+    </div>
+    <p style="margin-top:14px" class="row"><a class="btn alt" id="dlCsv" href="#">Download Hasil (CSV)</a> <a class="btn alt" id="dlXlsx" href="#">Download Hasil (Excel)</a></p>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let pie = null, bar = null;
+
+async function postJSON(url, options) {
+  const r = await fetch(url, options);
+  let d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(d.error || 'Terjadi kesalahan pada server.');
+  return d;
+}
+
+/* ---------- fitur 1 ---------- */
+$('btnPredict').onclick = async () => {
+  const text = $('inputText').value.trim();
+  $('predError').textContent = '';
+  $('predResult').hidden = true;
+  if (!text) { $('predError').textContent = 'Isi teks ulasan terlebih dahulu.'; return; }
+  $('btnPredict').disabled = true; $('btnPredict').textContent = 'Menganalisis...';
+  try {
+    const d = await postJSON('/predict', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text})
+    });
+    const v = $('verdict');
+    v.textContent = d.label; v.className = 'verdict ' + d.label;
+    $('barPos').style.width = d.pos + '%'; $('txtPos').textContent = d.pos + '%';
+    $('barNeg').style.width = d.neg + '%'; $('txtNeg').textContent = d.neg + '%';
+    $('predResult').hidden = false;
+  } catch (e) { $('predError').textContent = e.message; }
+  $('btnPredict').disabled = false; $('btnPredict').textContent = 'Analisis Sentimen';
+};
+
+/* ---------- fitur 2 & 3 ---------- */
+function setCloud(imgId, emptyId, b64) {
+  const img = $(imgId), empty = $(emptyId);
+  if (b64) { img.src = 'data:image/png;base64,' + b64; img.hidden = false; empty.hidden = true; }
+  else { img.hidden = true; empty.hidden = false; }
+}
+
+function drawCharts(pos, neg) {
+  if (typeof Chart === 'undefined') return;   // Chart.js gagal dimuat (offline)
+  if (pie) pie.destroy(); if (bar) bar.destroy();
+  const colors = ['#15803d', '#b91c1c'];
+  pie = new Chart($('pieChart'), {
+    type: 'pie',
+    data: { labels: ['Positif', 'Negatif'], datasets: [{ data: [pos, neg], backgroundColor: colors }] },
+    options: { maintainAspectRatio: false, plugins: { title: { display: true, text: 'Proporsi Sentimen' } } }
+  });
+  bar = new Chart($('barChart'), {
+    type: 'bar',
+    data: { labels: ['Positif', 'Negatif'], datasets: [{ label: 'Jumlah ulasan', data: [pos, neg], backgroundColor: colors }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false }, title: { display: true, text: 'Jumlah per Sentimen' } },
+               scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+}
+
+$('btnBatch').onclick = async () => {
+  const file = $('fileInput').files[0];
+  $('batchError').textContent = ''; $('batchInfo').textContent = '';
+  if (!file) { $('batchError').textContent = 'Pilih file CSV atau Excel (.xlsx) terlebih dahulu.'; return; }
+  const fd = new FormData(); fd.append('file', file);
+  $('btnBatch').disabled = true; $('btnBatch').textContent = 'Memproses...';
+  $('batchInfo').textContent = 'Sedang menganalisis, mohon tunggu (bisa beberapa detik hingga menit)...';
+  try {
+    const d = await postJSON('/batch', { method: 'POST', body: fd });
+    $('dlCsv').href = '/download?rid=' + d.rid;
+    $('dlXlsx').href = '/download.xlsx?rid=' + d.rid;
+    $('sTotal').textContent = d.total; $('sPos').textContent = d.positif; $('sNeg').textContent = d.negatif;
+    drawCharts(d.positif, d.negatif);
+    setCloud('wcPos', 'wcPosEmpty', d.wc_pos);
+    setCloud('wcNeg', 'wcNegEmpty', d.wc_neg);
+    $('previewBody').innerHTML = d.preview.map(r =>
+      `<tr><td>${esc(r.ulasan)}</td><td class="${esc(r.sentimen)}">${esc(r.sentimen)}</td><td>${esc(r['keyakinan_%'])}%</td></tr>`).join('');
+    $('dashboard').hidden = false;
+    let info = `Selesai: ${d.total} ulasan dianalisis dari kolom "${d.column}".`;
+    if (d.skipped) info += ` ${d.skipped} baris kosong dilewati.`;
+    if (d.truncated) info += ` Hanya ${d.max_rows} baris pertama yang diproses.`;
+    $('batchInfo').textContent = info;
+    $('dashboard').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) {
+    $('batchInfo').textContent = '';
+    $('batchError').textContent = e.message;
+    $('dashboard').hidden = true;
+  }
+  $('btnBatch').disabled = false; $('btnBatch').textContent = 'Proses File';
+};
+</script>
+</body>
+</html>

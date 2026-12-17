@@ -1,0 +1,1 @@
+﻿ini bukan file csv, hanya teks biasa untuk menguji penolakan format.

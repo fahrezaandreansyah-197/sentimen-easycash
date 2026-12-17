@@ -11,6 +11,21 @@ Tugas kelompok mata kuliah Informatika Sosial. Aplikasi web yang mengklasifikasi
 - **Dashboard otomatis**: pie chart, bar chart, dan WordCloud terpisah untuk ulasan positif dan negatif.
 - **Penanganan error**: pesan jelas bila file kosong, format salah, atau kolom teks tidak ditemukan.
 
+## Tampilan aplikasi
+
+### Prediksi teks tunggal dengan confidence
+![Prediksi positif](aset/04_prediksi_positif.png)
+![Prediksi negatif](aset/05_prediksi_negatif.png)
+
+<!-- Setelah aset/08_dashboard.png dibuat, hapus tanda komentar pada baris berikut:
+### Dashboard hasil prediksi batch
+![Dashboard](aset/08_dashboard.png)
+-->
+
+### Penanganan error
+![File kosong](aset/06_error_file_kosong.png)
+![Kolom teks tidak ditemukan](aset/07_error_tanpa_kolom.png)
+
 ## Hasil
 Data uji berisi 5.926 ulasan (hasil undersampling, relatif seimbang).
 
@@ -19,22 +34,38 @@ Data uji berisi 5.926 ulasan (hasil undersampling, relatif seimbang).
 | TF-IDF + Logistic Regression (baseline) | 91,61% | 0,92 |
 | **IndoBERT (fine-tuned)** | **93,18%** | **0,93** |
 
-![Distribusi data](aset/01_distribusi_data.png)
+IndoBERT membuat 404 kesalahan dari 5.926 data uji, sedangkan baseline 497.
+
 ![Confusion matrix baseline](aset/03_baseline_confusion.png)
+![Confusion matrix IndoBERT](aset/02_indobert_confusion.png)
+
+Hasil pada data validasi per epoch (model terbaik dipilih dari epoch 2 berdasarkan macro-F1):
+
+| Epoch | Loss validasi | Akurasi | Macro-F1 |
+|---|---|---|---|
+| 1 | 0,1965 | 0,9343 | 0,9342 |
+| **2** | **0,1922** | **0,9382** | **0,9382** |
+| 3 | 0,2226 | 0,9365 | 0,9365 |
+
+Loss validasi naik pada epoch 3, tanda awal overfitting, sehingga model dari epoch 2 yang dipakai.
 
 ## Data dan metode
 - Sumber: hasil scraping ulasan EasyCash di Google Play Store. Bintang 5 diberi label positif dan bintang 1 label negatif. **Data mentah tidak disertakan** karena berisi data pribadi (nama pengguna di dalam ulasan).
 - Pembersihan ringan: huruf kecil, hapus URL, rapikan huruf berulang. Stopword dan kata negasi tidak dihapus agar makna tetap utuh.
-- Setelah dibersihkan terdapat 166.367 ulasan (negatif 137.093, positif 29.274). Karena tidak seimbang, kelas negatif di-undersample menjadi 30.000 sebelum data dibagi, dan loss memakai bobot kelas.
-- Pembagian data stratified 80/10/10 (train/validasi/uji).
-- IndoBERT: 3 epoch, learning rate 2e-5, batch 32, max length 64. Model terbaik dipilih berdasarkan macro-F1 validasi.
+- Setelah dibersihkan terdapat 166.367 ulasan (negatif 137.093, positif 29.274).
+
+![Distribusi data](aset/01_distribusi_data.png)
+
+- Karena tidak seimbang, kelas negatif di-undersample menjadi 30.000 sebelum data dibagi, dan loss memakai bobot kelas.
+- Pembagian data stratified 80/10/10: latih 47.403, validasi 5.925, uji 5.926.
+- IndoBERT: 3 epoch, learning rate 2e-5, batch 32, max length 64.
 
 ## Keterbatasan
 - Hanya dua kelas (tanpa netral), sehingga ulasan ambigu tetap dipaksa menjadi positif atau negatif.
 - Label berasal dari jumlah bintang, yang bisa tidak sesuai dengan isi teks.
 - Model bisa terlalu yakin pada kalimat ambigu atau di luar domain ulasan aplikasi pinjaman.
 
-## Cara menjalankan (untuk teman)
+## Cara menjalankan
 
 ### Prasyarat
 - Python 3.10 atau lebih baru (`python --version`).
@@ -44,7 +75,7 @@ Data uji berisi 5.926 ulasan (hasil undersampling, relatif seimbang).
 
 ### Windows (PowerShell)
 ```powershell
-git clone https://github.com/fahrezaandreansyah-197/sentimen-easycash.git 
+git clone https://github.com/fahrezaandreansyah-197/sentimen-easycash.git
 cd sentimen-easycash
 python -m venv venv
 .\venv\Scripts\Activate.ps1
@@ -56,7 +87,7 @@ python app.py
 
 ### macOS / Linux
 ```bash
-git clone https://github.com/fahrezaandreansyah-197/sentimen-easycash.git 
+git clone https://github.com/fahrezaandreansyah-197/sentimen-easycash.git
 cd sentimen-easycash
 python3 -m venv venv
 source venv/bin/activate

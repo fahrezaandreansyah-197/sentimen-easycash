@@ -54,45 +54,54 @@ Contoh: file tanpa kolom teks.
 | Tidak memilih file | Pilih file CSV atau Excel (.xlsx) terlebih dahulu. |
 
 ## Hasil
-Data uji berisi 5.926 ulasan (hasil undersampling, relatif seimbang).
+Data uji berisi 5.928 ulasan (hasil undersampling, relatif seimbang).
 
 | Model | Akurasi | Macro-F1 |
 |---|---|---|
-| TF-IDF + Logistic Regression (baseline) | 91,61% | 0,92 |
-| **IndoBERT (fine-tuned)** | **93,18%** | **0,93** |
+| TF-IDF + Logistic Regression (baseline) | 91,28% | 0,91 |
+| **IndoBERT (fine-tuned)** | **93,25%** | **0,93** |
 
-IndoBERT membuat 404 kesalahan dari 5.926 data uji, sedangkan baseline 497.
+IndoBERT membuat 400 kesalahan dari 5.928 data uji (209 negatif salah ditebak positif, 191 positif salah ditebak negatif), sedangkan baseline 517.
 
 ![Confusion matrix baseline](aset/03_baseline_confusion.png)
 ![Confusion matrix IndoBERT](aset/02_indobert_confusion.png)
 
-Hasil pada data validasi per epoch (model terbaik dipilih dari epoch 2 berdasarkan macro-F1):
+Hasil pada data validasi per epoch (model terbaik dipilih dari epoch 3 berdasarkan macro-F1):
 
-| Epoch | Loss validasi | Akurasi | Macro-F1 |
-|---|---|---|---|
-| 1 | 0,1965 | 0,9343 | 0,9342 |
-| **2** | **0,1922** | **0,9382** | **0,9382** |
-| 3 | 0,2226 | 0,9365 | 0,9365 |
+| Epoch | Loss latih | Loss validasi | Akurasi | Macro-F1 |
+|---|---|---|---|---|
+| 1 | 0,2368 | 0,2001 | 0,9307 | 0,9306 |
+| 2 | 0,1617 | 0,2071 | 0,9335 | 0,9335 |
+| **3** | **0,1156** | **0,2312** | **0,9340** | **0,9340** |
 
-Loss validasi naik pada epoch 3, tanda awal overfitting, sehingga model dari epoch 2 yang dipakai.
+![Kurva loss dan metrik validasi](aset/09_kurva_loss.png)
+
+Loss validasi naik dari epoch ke epoch sementara loss latih terus turun, tanda overfitting ringan. Macro-F1 validasi masih naik tipis sampai epoch 3, sehingga epoch 3 yang dipakai.
 
 ## Data dan metode
-- Sumber: hasil scraping ulasan EasyCash di Google Play Store. Bintang 5 diberi label positif dan bintang 1 label negatif. **Data mentah tidak disertakan** karena berisi data pribadi (nama pengguna di dalam ulasan).
-- Pembersihan ringan: huruf kecil, hapus URL, rapikan huruf berulang. Stopword dan kata negasi tidak dihapus agar makna tetap utuh.
-- Setelah dibersihkan terdapat 166.367 ulasan (negatif 137.093, positif 29.274).
+- Sumber: hasil scraping ulasan EasyCash di Google Play Store (170.378 ulasan, hanya bintang 1 dan bintang 5). Bintang 5 diberi label positif dan bintang 1 label negatif. **Data mentah tidak disertakan** karena berisi data pribadi (nama pengguna di dalam ulasan).
 
-![Distribusi data](aset/01_distribusi_data.png)
+![Distribusi bintang pada data mentah](aset/01_distribusi_data.png)
 
-- Karena tidak seimbang, kelas negatif di-undersample menjadi 30.000 sebelum data dibagi, dan loss memakai bobot kelas.
-- Pembagian data stratified 80/10/10: latih 47.403, validasi 5.925, uji 5.926.
-- IndoBERT: 3 epoch, learning rate 2e-5, batch 32, max length 64.
+- Pembersihan ringan: huruf kecil, hapus URL, rapikan huruf berulang dan spasi, buang ulasan yang terlalu pendek, buang ulasan duplikat, dan buang teks yang sama tetapi berlabel bertentangan. Stopword dan kata negasi tidak dihapus agar makna tetap utuh.
+- Setelah dibersihkan terdapat 165.520 ulasan (negatif 136.246, positif 29.274).
+- Karena tidak seimbang, kelas negatif di-undersample secara acak menjadi 30.000 sebelum data dibagi.
+- Pembagian data stratified 80/10/10: latih 47.419, validasi 5.927, uji 5.928.
+- IndoBERT: 3 epoch, learning rate 2e-5, batch 32, max length 64, mixed precision (fp16) di GPU T4 Google Colab, sekitar 3,5 menit per epoch.
+
+## Notebook (Google Colab)
+Seluruh proses (EDA, pembersihan, pembagian data, baseline, fine-tuning IndoBERT, evaluasi, dan unggah model ke Hugging Face) ada di satu notebook, dan setiap baris kodenya diberi komentar:
+
+[![Buka di Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fahrezaandreansyah-197/sentimen-easycash/blob/main/notebooks/EasyCash_Sentimen_IndoBERT_Colab.ipynb)
+
+Cara menjalankan: pilih *Runtime → Change runtime type → T4 GPU*, jalankan sel dari atas ke bawah, dan unggah `easycash.csv` saat diminta. Data mentah tidak ada di repositori ini, jadi file itu harus disediakan sendiri.
 
 ## Keterbatasan
 - Hanya dua kelas (tanpa netral), sehingga ulasan ambigu tetap dipaksa menjadi positif atau negatif.
 - Label berasal dari jumlah bintang, yang bisa tidak sesuai dengan isi teks.
-- Data uji sengaja diseimbangkan (undersampling sebelum pembagian), jadi akurasi 93,18% berlaku untuk data sekitar 50:50, bukan distribusi asli (sekitar 82% negatif dan 18% positif).
+- Data uji sengaja diseimbangkan (undersampling sebelum pembagian), jadi akurasi 93,25% berlaku untuk data sekitar 50:50, bukan distribusi asli (sekitar 82% negatif dan 18% positif).
 - Model bisa terlalu yakin pada kalimat di luar domain ulasan aplikasi pinjaman. Confidence tinggi bukan jaminan jawaban benar.
-- Selisih akurasi 1,57 poin dari baseline belum diuji signifikansi statistik, dan belum ada validasi silang.
+- Selisih akurasi 1,97 poin dari baseline belum diuji signifikansi statistik, dan belum ada validasi silang.
 - Aplikasi berjalan di CPU dengan batas 1.000 baris dan 5 MB per unggahan.
 
 ## Cara menjalankan
@@ -163,7 +172,7 @@ Contoh (PowerShell): `$env:PORT="8000"` lalu `python app.py`.
 app/            aplikasi Flask (app.py, templates/index.html)
 aset/           gambar hasil
 contoh/         contoh_ulasan.csv untuk uji batch
-notebooks/      pra-pemrosesan dan baseline (data mentah tidak disertakan)
+notebooks/      notebook Google Colab: pembersihan, baseline, fine-tuning, evaluasi (data mentah tidak disertakan)
 uji_error/      file untuk menguji pesan error
 requirements.txt
 ```

@@ -24,15 +24,15 @@ Tugas kelompok mata kuliah Informatika Sosial. Aplikasi web yang mengklasifikasi
 ## Tampilan aplikasi
 
 ### Prediksi teks tunggal dengan confidence
-Contoh Positif: Positif 99,2%.
+Contoh Positif: Positif 99,7%.
 
 ![Prediksi positif](aset/04_prediksi_positif.png)
 
-Contoh Negatif: Negatif 98,5%.
+Contoh Negatif: Negatif 99,5%.
 
 ![Prediksi negatif](aset/05_prediksi_negatif.png)
 
-Contoh Ambigu: ulasan yang memuji tampilan tetapi mengeluh bunga tetap diprediksi Positif 91,6%, karena model hanya punya dua kelas.
+Contoh Ambigu: ulasan yang memuji tampilan tetapi mengeluh bunga tetap diprediksi Positif 99,3%. Model hanya punya dua kelas dan cenderung terlalu yakin pada kalimat ambigu.
 
 ![Prediksi ambigu](aset/06_prediksi_ambigu.png)
 
@@ -100,7 +100,7 @@ Cara menjalankan: pilih *Runtime → Change runtime type → T4 GPU*, jalankan s
 - Hanya dua kelas (tanpa netral), sehingga ulasan ambigu tetap dipaksa menjadi positif atau negatif.
 - Label berasal dari jumlah bintang, yang bisa tidak sesuai dengan isi teks.
 - Data uji sengaja diseimbangkan (undersampling sebelum pembagian), jadi akurasi 93,25% berlaku untuk data sekitar 50:50, bukan distribusi asli (sekitar 82% negatif dan 18% positif).
-- Model bisa terlalu yakin pada kalimat di luar domain ulasan aplikasi pinjaman. Confidence tinggi bukan jaminan jawaban benar.
+- Model bisa terlalu yakin pada kalimat di luar domain ulasan aplikasi pinjaman. Confidence tinggi bukan jaminan jawaban benar (contoh: kalimat ambigu di atas mendapat 99,3%).
 - Selisih akurasi 1,97 poin dari baseline belum diuji signifikansi statistik, dan belum ada validasi silang.
 - Aplikasi berjalan di CPU dengan batas 1.000 baris dan 5 MB per unggahan.
 
